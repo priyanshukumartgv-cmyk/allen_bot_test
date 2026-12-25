@@ -1,0 +1,22 @@
+name: Build EXE
+on:
+  push:
+    paths: [allen-bot-win.zip, .github/workflows/windows.yml]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: 7z x allen-bot-win.zip -owin
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install -r requirements.txt
+          pyinstaller --onefile --noconsole --name AllenBot --collect-all playwright --hidden-import keyring.backends.Windows app.py
+        working-directory: win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AllenBot-windows
+          path: win/dist/AllenBot.exe
