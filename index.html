@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Test Lab</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
+<title>Test Lab</title><script src="https://telegram.org/js/telegram-web-app.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=Instrument+Sans:wght@400;600;700&family=Caveat:wght@700&display=swap" rel="stylesheet">
 <style>
 :root{--ink:#16123f;--paper:#eef0ff;--card:#fff;--grid:#2b3cff14;--blue:#2b3cff;--pink:#ff2e88;--sun:#ffd53d;--mint:#00c896;--soft:#6a668f;--line:#16123f18}
@@ -65,7 +65,7 @@ function create(){const p=D.acc[acc];if(!p)return '<div class="card">Open this f
 function detail(){const d=D.r[open],s=stats(d),key='done:'+d.t,done=load(key)||[];
  const names=[...new Set(s.q.map(x=>x.sub))],redo=s.q.filter(x=>x.s!=='C').sort((a,b)=>b.peer-a.peer),n=redo.filter(x=>done.includes(x.id)).length;
  return `<button class="chip" data-back>‹ Back</button><h2>${esc(d.t)}</h2><div class="card hero"><div><div class="num">${s.score}${s.max?`<small> / ${s.max}</small>`:''}</div><small>${d.p||'–'} percentile · ${s.acc}% accuracy</small><br><span class="stamp">Rank ${d.r||'–'}</span></div>${PICS[s.acc>=75?'great':s.acc>=50?'good':'keepgoing']}</div>
- <p class="note">${s.acc>=75?'Sharp work. Now chase the last few!':s.acc>=50?'Good base. Fix the easy ones first.':'Every mistake here is a free lesson.'}</p><h2>Question map</h2><div class="card"><div id="map">${s.q.map((x,i)=>`<button data-q="${i}" style="animation-delay:${i*18}ms;background:${colour(x)}">${esc(x.id.replace('Q',''))}</button>`).join('')}</div><p id="info"><small>Gold: bonus · Purple: correction · Tap a question</small></p></div>
+ <p class="note">${s.acc>=75?'Sharp work. Now chase the last few!':s.acc>=50?'Good base. Fix the easy ones first.':'Every mistake here is a free lesson.'}</p>${d.id?library():""}<h2>Question map</h2><div class="card"><div id="map">${s.q.map((x,i)=>`<button data-q="${i}" style="animation-delay:${i*18}ms;background:${colour(x)}">${esc(x.id.replace('Q',''))}</button>`).join('')}</div><p id="info"><small>Gold: bonus · Purple: correction · Tap a question</small></p></div>
  <h2>Chapters by subject</h2>${names.map(sub=>{const c=d.c.filter(x=>x[1]===sub).sort((a,b)=>(b[3]-b[2])-(a[3]-a[2]));return c.length?`<div class="card"><b>${esc(sub)}</b>${c.map(([nm,,v,m])=>`<div class="row" style="margin-top:12px"><span class="grow">${esc(nm)}</span><span class="tag">+${m-v}</span></div>${bar(m?v*100/m:0)}`).join('')}</div>`:''}).join('')}
  <h2>Redo list</h2><div class="card row" id="prog"><span class="ring" style="--p:${redo.length?n*100/redo.length:100};--c:#00a87e">${n}/${redo.length}</span><span class="grow"><b>${n===redo.length?'All done, brilliant!':'Keep going'}</b><br><small>Most-solved questions come first</small></span></div>
  ${redo.map(x=>`<button class="card item row ${done.includes(x.id)?'done':''}" data-done="${esc(x.id)}"><span class="tick"><svg viewBox="0 0 32 32"><path d="M7 11L22 6 6 18 27 10 7 24 27 17 12 27 24 24"/></svg></span><span class="grow"><b>${esc(x.id)}</b> · ${esc(x.sub)}<br><small>${x.peer>=0?x.peer+'% solved it · ':''}${Math.floor(x.t/60)}m ${x.t%60}s</small></span><span class="tag" style="color:${colour(x)}">${{E:'Easy',M:'Medium',H:'Hard'}[x.l]||''}</span></button>`).join('')}`}
@@ -75,6 +75,7 @@ function draw(top){const y=scrollY;app.innerHTML=open>=0?detail():tab==='home'?h
 const flip=(a,v)=>a.includes(v)?a.filter(x=>x!==v):v==='All'?['All']:[...a.filter(x=>x!=='All'),v];
 // change only the tapped question, so nothing else on the page moves
 function tick(b,id){const key='done:'+D.r[open].t;save(key,flip(load(key)||[],id));
+ if(D.r[open].id)api({action:'tick',id:D.r[open].id,label:id,on:(load(key)||[]).includes(id)}).catch(()=>{});
  const on=b.classList.toggle('done');b.classList.toggle('now',on);
  const all=document.querySelectorAll('[data-done]').length,n=document.querySelectorAll('[data-done].done').length,ring=prog.querySelector('.ring');
  ring.style.setProperty('--p',n*100/all);ring.textContent=n+'/'+all;prog.querySelector('b').textContent=n===all?'All done, brilliant!':'Keep going';
@@ -84,7 +85,9 @@ function tick(b,id){const key='done:'+D.r[open].t;save(key,flip(load(key)||[],id
   document.body.appendChild(e);setTimeout(()=>e.remove(),950)})}
 const send=o=>{try{tg.sendData(JSON.stringify(o))}catch(e){alert('Open this with the ✨ Open app button below the chat.')}};
 document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;let top=false;
- if(d.tab){tab=d.tab;open=-1;top=true}else if(d.open){const r=D.r[+d.open];if(!r.q)return send({k:'detail',t:r.t,p:r.a});open=+d.open;top=true}else if('back'in d){open=-1;top=true}
+ if(d.tab){tab=d.tab;open=-1;top=true}else if(d.open){const r=D.r[+d.open];if(!r.q)return send({k:'detail',t:r.t,p:r.a});open=+d.open;top=true;if(r.id)fetchImages(r)}
+ else if('pdf'in d)return makePdf(d.pdf==='all');
+ else if(d.fs){psub=flip(psub,d.fs)}else if(d.ft){ptype=flip(ptype,d.ft)}else if('back'in d){open=-1;top=true}
  else if('me'in d){me=d.me;save('me',me)}else if(d.acc){acc=+d.acc;pick=[]}else if(d.pick){pick=flip(pick,+d.pick)}else if('all'in d){pick=D.acc[acc].tests.map((_,i)=>i)}
  else if(d.sub)subs=flip(subs,d.sub);else if(d.cat)cats=flip(cats,d.cat);
  else if('courses'in d)return send({k:'courses',a:acc});
@@ -92,10 +95,38 @@ document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.d
  else if('refresh'in d)return send({k:'list',a:acc,o:D.acc[acc].course||''});
  else if('send'in d){if(!pick.length||!subs.length||!cats.length)return alert('Choose at least one test, subject and type.');return send({k:'report',a:acc,o:D.acc[acc].course||'',t:pick.map(i=>D.acc[acc].tests[i]),s:subs,c:cats})}
  else if(d.done)return tick(b,d.done);
- else if(d.q){const x=stats(D.r[open]).q[d.q];info.textContent=`${x.id} · ${x.sub} · ${x.m} marks${x.bonus?' · Bonus':''}${x.corr?' · Correction':''}`;return}
+ else if(d.q){const x=stats(D.r[open]).q[d.q];info.textContent=`${x.id} · ${x.sub} · ${x.m} marks${x.bonus?' · Bonus':''}${x.corr?' · Correction':''}`;picture(x.id);return}
  draw(top)};
 tape.textContent='Attempt · Analyse · Redo · Improve ✦ '.repeat(12);
-(async()=>{const m=location.hash.match(/([ad])=([\w=-]+)/);if(m){try{const v=await unpack(m[2]);
+// ---------- cloud library (when opened from the "Open library" button) ----------
+const BASE='https://iqgcthmdqilmwjdexdyg.supabase.co/functions/v1/';
+const signed=(tg&&tg.initData)||'';let psub=['All'],ptype=['All'],shots={};
+async function api(body){const r=await(await fetch(BASE+'api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...body,initData:signed})})).json();
+ if(r.error)throw Error(r.error);return r}
+function library(){return `<div class="card"><button class="main" data-pdf="all">⤓ Download all questions</button><h2>Custom PDF</h2>
+ ${chips(['All','Maths','Physics','Chemistry'].map(x=>[x,x]),psub,'fs')}<br>${chips(['All','Incorrect','Unattempted','Correct','Bonus','Correction'].map(x=>[x,x]),ptype,'ft')}
+ <button class="main" data-pdf="custom">Make my PDF</button><p id="msg"><small>The PDF arrives in your bot chat, ready to save for offline use.</small></p></div>`}
+async function fetchImages(r){shots={};try{const x=await api({action:'images',id:r.id});shots=x.images;save('done:'+r.t,x.ticks);if(D.r[open]===r)draw(false)}catch(e){alert(e.message)}}
+function picture(id){const old=document.getElementById('shot');if(old)old.remove();if(!shots[id])return;
+ info.insertAdjacentHTML('afterend',`<img id="shot" alt="Question ${esc(id)}" src="${shots[id]}" style="width:100%;border-radius:12px">`)}
+async function makePdf(all){const d=D.r[open],s=stats(d),say=t=>msg.textContent=t;
+ const type={C:'Correct',I:'Incorrect',U:'Unattempted'};
+ const list=s.q.filter(x=>shots[x.id]&&(all||((psub.includes('All')||psub.includes(x.sub))&&(ptype.includes('All')||ptype.includes(type[x.s])||(x.bonus&&ptype.includes('Bonus'))||(x.corr&&ptype.includes('Correction'))))));
+ if(!list.length)return say('No matching questions.');
+ try{const {PDFDocument,StandardFonts,rgb}=PDFLib,pdf=await PDFDocument.create(),font=await pdf.embedFont(StandardFonts.HelveticaBold);
+  const cover=pdf.addPage([600,340]),clean=t=>String(t).replace(/[^\x20-\x7e\u00b7]/g,'');
+  [d.t,`Score ${s.score}${s.max?' / '+s.max:''}   Rank ${d.r||'-'}   Accuracy ${s.acc}%`,`${list.length} questions`].forEach((t,i)=>cover.drawText(clean(t),{x:40,y:260-i*46,size:i?16:20,font,color:rgb(.09,.07,.25)}));
+  for(const [i,x] of list.entries()){say(`Preparing ${i+1} of ${list.length}…`);
+   const img=await pdf.embedJpg(await(await fetch(shots[x.id])).arrayBuffer()),h=560*img.height/img.width,page=pdf.addPage([600,h+70]);
+   page.drawText(clean(`${x.id} · ${x.sub} · ${type[x.s]||''}`),{x:20,y:h+38,size:14,font});page.drawImage(img,{x:20,y:20,width:560,height:h})}
+  say('Sending to your chat…');const form=new FormData();form.set('initData',signed);
+  form.set('pdf',new Blob([await pdf.save()],{type:'application/pdf'}),clean(d.t).replace(/ /g,'_')+'.pdf');
+  const r=await(await fetch(BASE+'sendpdf',{method:'POST',body:form})).json();say(r.ok?'✓ Sent! Check your bot chat.':r.error)
+ }catch(e){say('Could not make the PDF: '+e.message)}}
+(async()=>{if(signed){try{const x=await api({action:'list'}),names=Object.fromEntries(x.accounts.map(a=>[a.id,a.label.slice(-4)]));
+ D.r=x.reports.reverse().map(r=>({...r.summary,id:r.id,a:names[r.account_id]}));D.acc=x.accounts.map(a=>({n:a.label.slice(-4),tests:[]}));tab='tests'}catch(e){alert(e.message)}
+ return draw(true)}
+const m=location.hash.match(/([ad])=([\w=-]+)/);if(m){try{const v=await unpack(m[2]);
  const id=x=>x.a+'|'+x.t,all=new Map(D.r.map(x=>[id(x),x]));if(v.acc)D.acc=v.acc;
  for(const [t,a,r,sc,mx,x] of v.i||[]){const n={t,a,r,s:sc,m:mx,x},old=all.get(id(n));
   if(!old||!old.q||stats(old).score!==sc)all.set(id(n),n)}
