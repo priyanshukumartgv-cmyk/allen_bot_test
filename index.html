@@ -39,12 +39,12 @@ const load=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return nu
 let D={acc:[],r:load('reports')||[]},tab='home',open=-1,me=load('me'),pick=[],subs=['All'],cats=['All'],acc=0;
 async function unpack(s){const b=Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
  return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).text())}
-const stats=d=>{const q=d.q.map(([id,s,m,l,t,sub,peer,bonus,corr])=>({id,s,m,l,t,sub,peer,bonus,corr}));
+const stats=d=>{if(!d.q)return{q:[],score:d.s,max:d.m,acc:d.x};const q=d.q.map(([id,s,m,l,t,sub,peer,bonus,corr])=>({id,s,m,l,t,sub,peer,bonus,corr}));
  const tried=q.filter(x=>x.s!=='U').length;return{q,score:q.reduce((a,x)=>a+x.m,0),max:d.c.reduce((a,x)=>a+x[3],0),acc:tried?Math.round(q.filter(x=>x.s==='C').length*100/tried):0}};
 const hue=p=>p<40?'#ff2e88':p<70?'#ff8a1f':'#00a87e',colour=x=>x.bonus?'#e0a100':x.corr?'#8a2bff':x.s==='C'?'#00a87e':x.s==='I'?'#ff2e88':'#a5a9c0';
 const bar=p=>`<div class="bar"><i style="width:${Math.max(0,Math.min(100,p))}%;background:${hue(p)}"></i></div>`;
 const reports=()=>D.r.map((d,i)=>({d,i})).filter(x=>!me||!x.d.a||x.d.a===me).reverse();
-const card=({d,i})=>{const s=stats(d),p=s.max?Math.round(s.score*100/s.max):s.acc;return `<button class="card item row" data-open="${i}"><span class="ring" style="--p:${p};--c:${hue(p)}">${p}%</span><span class="grow"><b>${esc(d.t)}</b><br><small>${s.score}${s.max?' / '+s.max:''} marks · rank ${d.r||'–'}</small></span>›</button>`};
+const card=({d,i})=>{const s=stats(d),p=s.max?Math.round(s.score*100/s.max):s.acc;return `<button class="card item row" data-open="${i}"><span class="ring" style="--p:${p};--c:${hue(p)}">${p}%</span><span class="grow"><b>${esc(d.t)}</b><br><small>${s.score}${s.max?' / '+s.max:''} marks · rank ${d.r||'–'}${d.q?'':' · tap to load'}</small></span>›</button>`};
 const chips=(list,sel,k)=>`<div class="chips">${list.map(([v,n])=>`<button class="chip ${sel.includes(v)?'on':''}" data-${k}="${esc(v)}">${esc(n)}</button>`).join('')}</div>`;
 function home(){const l=reports(),s=l.map(x=>stats(x.d)),avg=s.length?Math.round(s.reduce((a,x)=>a+x.acc,0)/s.length):0;
  return `<div class="card hero"><div><small>Profile</small><h1>${me?'Form …'+esc(me):'All students'}</h1><small>${l.length} analysed reports</small></div>${PICS[avg>=75?'great':avg>=50?'good':'keepgoing']}</div>
@@ -70,7 +70,7 @@ function draw(top){const y=scrollY;app.innerHTML=open>=0?detail():tab==='home'?h
 const flip=(a,v)=>a.includes(v)?a.filter(x=>x!==v):v==='All'?['All']:[...a.filter(x=>x!=='All'),v];
 const send=o=>{try{tg.sendData(JSON.stringify(o))}catch(e){alert('Open this with the ✨ Open app button below the chat.')}};
 document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;let top=false;
- if(d.tab){tab=d.tab;open=-1;top=true}else if(d.open){open=+d.open;top=true}else if('back'in d){open=-1;top=true}
+ if(d.tab){tab=d.tab;open=-1;top=true}else if(d.open){const r=D.r[+d.open];if(!r.q)return send({k:'detail',t:r.t,p:r.a});open=+d.open;top=true}else if('back'in d){open=-1;top=true}
  else if('me'in d){me=d.me;save('me',me)}else if(d.acc){acc=+d.acc;pick=[]}else if(d.pick){pick=flip(pick,+d.pick)}else if('all'in d){pick=D.acc[acc].tests.map((_,i)=>i)}
  else if(d.sub)subs=flip(subs,d.sub);else if(d.cat)cats=flip(cats,d.cat);
  else if('refresh'in d)return send({k:'list',a:acc});
@@ -80,6 +80,10 @@ document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.d
  draw(top)};
 tape.textContent='Attempt · Analyse · Redo · Improve ✦ '.repeat(12);
 (async()=>{const m=location.hash.match(/([ad])=([\w=-]+)/);if(m){try{const v=await unpack(m[2]);
- const add=v.r||(m[1]==='d'?[v]:[]);if(v.acc)D.acc=v.acc;add.forEach(n=>{D.r=D.r.filter(o=>o.t!==n.t||o.a!==n.a);D.r.push(n)});D.r=D.r.slice(-60);save('reports',D.r);
+ const id=x=>x.a+'|'+x.t,all=new Map(D.r.map(x=>[id(x),x]));if(v.acc)D.acc=v.acc;
+ for(const [t,a,r,sc,mx,x] of v.i||[]){const n={t,a,r,s:sc,m:mx,x},old=all.get(id(n));
+  if(!old||!old.q||stats(old).score!==sc)all.set(id(n),n)}
+ for(const n of v.r||(m[1]==='d'?[v]:[])){all.delete(id(n));all.set(id(n),n)}
+ D.r=[...all.values()];save('reports',D.r);
  if(m[1]==='d')open=D.r.length-1}catch(e){}}draw(true)})();
 </script></body></html>
