@@ -25,7 +25,11 @@ small{color:var(--soft)}
 .main{width:100%;margin-top:18px;padding:16px;border:2px solid var(--ink);border-radius:8px 24px;font:900 24px 'Big Shoulders Display',Impact;text-transform:uppercase;color:#fff;background:linear-gradient(100deg,var(--blue),#8a2bff,var(--pink),var(--blue)) 0 0/300%;box-shadow:6px 6px 0 var(--ink);animation:flow 5s linear infinite}@keyframes flow{to{background-position:300% 0}}
 .item{width:100%;text-align:left}.item.on{background:var(--sun);color:#16123f}
 #map{display:grid;grid-template-columns:repeat(6,1fr);gap:10px 6px}#map button{width:40px;height:40px;margin:auto;border-radius:50%;border:2px solid var(--ink);color:#fff;font:900 16px 'Big Shoulders Display',Impact;animation:fill .45s cubic-bezier(.3,1.7,.5,1) backwards}@keyframes fill{from{transform:scale(.2);opacity:0}}
-.tick{width:32px;height:32px;border-radius:50%;border:2.5px solid var(--ink);display:grid;place-items:center;flex:none;font-size:17px;color:#fff}.done .tick{background:var(--ink);color:var(--paper);animation:slam .35s}.done .grow{opacity:.45;text-decoration:line-through var(--pink) 3px}
+.tick{width:32px;height:32px;border-radius:50%;border:2.5px solid var(--ink);display:grid;place-items:center;flex:none;font-size:17px;color:#fff}.tick{position:relative}.tick svg{width:28px;height:28px;fill:none;stroke:var(--ink);stroke-width:5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:220;stroke-dashoffset:221}
+.done .tick svg{stroke-dashoffset:0}.done.now .tick svg{animation:scribble .65s ease-in-out}@keyframes scribble{from{stroke-dashoffset:220}}
+.grow{position:relative}.done .grow{opacity:.5}.done .grow:after{content:"";position:absolute;left:-4px;top:42%;width:80%;height:7px;border-radius:7px;background:var(--pink);opacity:.75;transform:rotate(-2deg)}.done.now .grow:after{animation:mark .35s .45s cubic-bezier(.7,0,.2,1) backwards}@keyframes mark{from{width:0}}
+.spark{position:fixed;z-index:9;pointer-events:none;font:900 18px 'Big Shoulders Display',Impact;animation:fly .9s cubic-bezier(.1,.8,.3,1) forwards}@keyframes fly{to{transform:translate(var(--x),var(--y)) rotate(240deg);opacity:0}}
+.still h2,.still .card,.still .bar i,.still #map button,.still .stamp{animation:none!important}
 .tag{font-size:11px;font-weight:700;border:1.5px solid var(--ink);border-radius:3px 9px;padding:2px 9px;background:var(--card)}
 .tape{margin:-16px -18px 16px;background:var(--ink);color:var(--paper);overflow:hidden;white-space:nowrap;font:700 14px 'Big Shoulders Display',Impact;letter-spacing:.12em;text-transform:uppercase;padding:5px 0}.tape span{display:inline-block;animation:run 18s linear infinite}@keyframes run{to{transform:translateX(-50%)}}
 nav{position:fixed;left:16px;right:16px;bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:6px;background:var(--ink);border-radius:8px 26px;padding:7px;box-shadow:5px 5px 0 var(--pink);z-index:5}
@@ -53,6 +57,7 @@ function home(){const l=reports(),s=l.map(x=>stats(x.d)),avg=s.length?Math.round
  <h2>Recent</h2>${l.slice(0,3).map(card).join('')||'<div class="card">No reports yet. Make your first one from the New tab.</div>'}`}
 function create(){const p=D.acc[acc];if(!p)return '<div class="card">Open this from the ✨ Open app button in your bot.</div>';
  return `<h1>New report</h1><h2>Profile</h2>${chips(D.acc.map((a,i)=>[String(i),'…'+a.n]),[String(acc)],'acc')}
+ <h2>Course</h2><div class="chips">${(p.courses||[]).map(([s,t])=>`<button class="chip ${p.course===s?'on':''}" data-course="${esc(s)}">${esc(t)}<br><small>${esc(s.replace('Started on ','from '))}</small></button>`).join('')}<button class="chip" data-courses>↻ ${(p.courses||[]).length?'Refresh':'Load'} courses</button></div>
  <h2>Tests (${pick.length} of ${p.tests.length})</h2><div class="chips"><button class="chip" data-all>Select all</button><button class="chip" data-refresh>↻ Refresh list</button></div><br>
  ${p.tests.map((t,i)=>`<button class="card item ${pick.includes(i)?'on':''}" data-pick="${i}">${pick.includes(i)?'✓ ':''}${esc(t)}</button>`).join('')}
  <h2>Subjects</h2>${chips(['All','Maths','Physics','Chemistry'].map(x=>[x,x]),subs,'sub')}<h2>Question types</h2>${chips(['All','Incorrect','Unattempted','Correct','Bonus','Correction'].map(x=>[x,x]),cats,'cat')}
@@ -62,20 +67,31 @@ function detail(){const d=D.r[open],s=stats(d),key='done:'+d.t,done=load(key)||[
  return `<button class="chip" data-back>‹ Back</button><h2>${esc(d.t)}</h2><div class="card hero"><div><div class="num">${s.score}${s.max?`<small> / ${s.max}</small>`:''}</div><small>${d.p||'–'} percentile · ${s.acc}% accuracy</small><br><span class="stamp">Rank ${d.r||'–'}</span></div>${PICS[s.acc>=75?'great':s.acc>=50?'good':'keepgoing']}</div>
  <p class="note">${s.acc>=75?'Sharp work. Now chase the last few!':s.acc>=50?'Good base. Fix the easy ones first.':'Every mistake here is a free lesson.'}</p><h2>Question map</h2><div class="card"><div id="map">${s.q.map((x,i)=>`<button data-q="${i}" style="animation-delay:${i*18}ms;background:${colour(x)}">${esc(x.id.replace('Q',''))}</button>`).join('')}</div><p id="info"><small>Gold: bonus · Purple: correction · Tap a question</small></p></div>
  <h2>Chapters by subject</h2>${names.map(sub=>{const c=d.c.filter(x=>x[1]===sub).sort((a,b)=>(b[3]-b[2])-(a[3]-a[2]));return c.length?`<div class="card"><b>${esc(sub)}</b>${c.map(([nm,,v,m])=>`<div class="row" style="margin-top:12px"><span class="grow">${esc(nm)}</span><span class="tag">+${m-v}</span></div>${bar(m?v*100/m:0)}`).join('')}</div>`:''}).join('')}
- <h2>Redo list</h2><div class="card row"><span class="ring" style="--p:${redo.length?n*100/redo.length:100};--c:#00a87e">${n}/${redo.length}</span><span class="grow"><b>${n===redo.length?'All done, brilliant!':'Keep going'}</b><br><small>Most-solved questions come first</small></span></div>
- ${redo.map(x=>`<button class="card item row ${done.includes(x.id)?'done':''}" data-done="${esc(x.id)}"><span class="tick">${done.includes(x.id)?'✓':''}</span><span class="grow"><b>${esc(x.id)}</b> · ${esc(x.sub)}<br><small>${x.peer>=0?x.peer+'% solved it · ':''}${Math.floor(x.t/60)}m ${x.t%60}s</small></span><span class="tag" style="color:${colour(x)}">${{E:'Easy',M:'Medium',H:'Hard'}[x.l]||''}</span></button>`).join('')}`}
+ <h2>Redo list</h2><div class="card row" id="prog"><span class="ring" style="--p:${redo.length?n*100/redo.length:100};--c:#00a87e">${n}/${redo.length}</span><span class="grow"><b>${n===redo.length?'All done, brilliant!':'Keep going'}</b><br><small>Most-solved questions come first</small></span></div>
+ ${redo.map(x=>`<button class="card item row ${done.includes(x.id)?'done':''}" data-done="${esc(x.id)}"><span class="tick"><svg viewBox="0 0 32 32"><path d="M7 11L22 6 6 18 27 10 7 24 27 17 12 27 24 24"/></svg></span><span class="grow"><b>${esc(x.id)}</b> · ${esc(x.sub)}<br><small>${x.peer>=0?x.peer+'% solved it · ':''}${Math.floor(x.t/60)}m ${x.t%60}s</small></span><span class="tag" style="color:${colour(x)}">${{E:'Easy',M:'Medium',H:'Hard'}[x.l]||''}</span></button>`).join('')}`}
 function draw(top){const y=scrollY;app.innerHTML=open>=0?detail():tab==='home'?home():tab==='new'?create():`<h1>My tests</h1><br>${reports().map(card).join('')||'<div class="card">Nothing analysed yet.</div>'}`;
  nav.innerHTML=[['home','⌂ Home'],['tests','▤ Tests'],['new','＋ New']].map(([k,n])=>`<button class="${k===tab&&open<0?'on':''}" data-tab="${k}">${n}</button>`).join('');
- if(!top){document.querySelectorAll('.card,.bar i').forEach(e=>e.style.animation='none')}scrollTo(0,top?0:y)}
+ document.body.classList.toggle('still',!top);scrollTo(0,top?0:y)}
 const flip=(a,v)=>a.includes(v)?a.filter(x=>x!==v):v==='All'?['All']:[...a.filter(x=>x!=='All'),v];
+// change only the tapped question, so nothing else on the page moves
+function tick(b,id){const key='done:'+D.r[open].t;save(key,flip(load(key)||[],id));
+ const on=b.classList.toggle('done');b.classList.toggle('now',on);
+ const all=document.querySelectorAll('[data-done]').length,n=document.querySelectorAll('[data-done].done').length,ring=prog.querySelector('.ring');
+ ring.style.setProperty('--p',n*100/all);ring.textContent=n+'/'+all;prog.querySelector('b').textContent=n===all?'All done, brilliant!':'Keep going';
+ if(!on)return;const r=b.querySelector('.tick').getBoundingClientRect();
+ ['✦','●','✦','+1','●','✦','●','✦'].forEach((c,i)=>{const e=document.createElement('span'),a=i*Math.PI/4;e.className='spark';e.textContent=c;
+  e.style.cssText=`left:${r.left+10}px;top:${r.top+4}px;color:var(--${['pink','blue','sun','mint'][i%4]});--x:${Math.cos(a)*55}px;--y:${Math.sin(a)*55}px`;
+  document.body.appendChild(e);setTimeout(()=>e.remove(),950)})}
 const send=o=>{try{tg.sendData(JSON.stringify(o))}catch(e){alert('Open this with the ✨ Open app button below the chat.')}};
 document.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;let top=false;
  if(d.tab){tab=d.tab;open=-1;top=true}else if(d.open){const r=D.r[+d.open];if(!r.q)return send({k:'detail',t:r.t,p:r.a});open=+d.open;top=true}else if('back'in d){open=-1;top=true}
  else if('me'in d){me=d.me;save('me',me)}else if(d.acc){acc=+d.acc;pick=[]}else if(d.pick){pick=flip(pick,+d.pick)}else if('all'in d){pick=D.acc[acc].tests.map((_,i)=>i)}
  else if(d.sub)subs=flip(subs,d.sub);else if(d.cat)cats=flip(cats,d.cat);
- else if('refresh'in d)return send({k:'list',a:acc});
- else if('send'in d){if(!pick.length||!subs.length||!cats.length)return alert('Choose at least one test, subject and type.');return send({k:'report',a:acc,t:pick.map(i=>D.acc[acc].tests[i]),s:subs,c:cats})}
- else if(d.done){const key='done:'+D.r[open].t;save(key,flip(load(key)||[],d.done))}
+ else if('courses'in d)return send({k:'courses',a:acc});
+ else if(d.course)return send({k:'course',a:acc,o:d.course});
+ else if('refresh'in d)return send({k:'list',a:acc,o:D.acc[acc].course||''});
+ else if('send'in d){if(!pick.length||!subs.length||!cats.length)return alert('Choose at least one test, subject and type.');return send({k:'report',a:acc,o:D.acc[acc].course||'',t:pick.map(i=>D.acc[acc].tests[i]),s:subs,c:cats})}
+ else if(d.done)return tick(b,d.done);
  else if(d.q){const x=stats(D.r[open]).q[d.q];info.textContent=`${x.id} · ${x.sub} · ${x.m} marks${x.bonus?' · Bonus':''}${x.corr?' · Correction':''}`;return}
  draw(top)};
 tape.textContent='Attempt · Analyse · Redo · Improve ✦ '.repeat(12);
