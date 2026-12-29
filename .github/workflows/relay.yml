@@ -1,0 +1,22 @@
+name: Deploy relay
+on:
+  push:
+    paths: [relay.zip, .github/workflows/relay.yml]
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o relay.zip -d relay
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: relay
+          secrets: |
+            PHONE_KEY
+            CLAUDE_KEY
+        env:
+          PHONE_KEY: ${{ secrets.PHONE_KEY }}
+          CLAUDE_KEY: ${{ secrets.CLAUDE_KEY }}
