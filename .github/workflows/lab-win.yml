@@ -1,19 +1,62 @@
-name: Build Test Lab Windows
+name: Test Lab Windows
 on:
-  push:
-    paths: [test-lab-win.zip, .github/workflows/lab-win.yml]
   workflow_dispatch:
+
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: "0"   # keep the browser inside the Python package, so it gets packed
     steps:
-      - uses: actions/checkout@v4
-      - run: 7z x test-lab-win.zip -owin
-      - uses: actions/setup-python@v5
-        with: {python-version: '3.12'}
-      - run: |
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Unzip the project
+        shell: pwsh
+        run: Expand-Archive test-lab-win.zip -DestinationPath app -Force
+
+      - name: Install libraries and the built-in browser
+        working-directory: app
+        run: |
           pip install -r requirements.txt
-          pyinstaller --onefile --noconsole --name TestLab --collect-all playwright --hidden-import keyring.backends.Windows --add-data "index.html;." --add-data "*.js;." --add-data "guide.txt;." lab.py
-        working-directory: win
-      - uses: actions/upload-artifact@v4
-        with: {name: TestLab-windows, path: win/dist/TestLab.exe}
+          python -m playwright install --no-shell chromium
+
+      - name: Build the app
+        working-directory: app
+        run: >
+          pyinstaller --noconfirm --windowed --name TestLab --icon icon.ico
+          --collect-all playwright --collect-all webview
+          --add-data "index.html;."
+          --add-data "clean.js;." --add-data "unclean.js;."
+          --add-data "sol_open.js;." --add-data "sol_rect.js;."
+          --add-data "key_start.js;." --add-data "key_address.js;."
+          --add-data "guide.txt;."
+          lab.py
+
+      - name: Check that the built app can start its browser
+        working-directory: app
+        shell: pwsh
+        run: |
+          $env:LAB_SELFTEST = "1"
+          Remove-Item Env:PLAYWRIGHT_BROWSERS_PATH
+          $p = Start-Process .\dist\TestLab\TestLab.exe -PassThru
+          if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "Self test timed out" }
+          if ($p.ExitCode -ne 0) { Get-Content "$env:APPDATA\TestLab\error.log"; throw "Self test failed" }
+
+      - name: Make the installer
+        working-directory: app
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --version=6.4.3 -y --no-progress }
+          & $iscc installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer failed" }
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: TestLab-Setup
+          path: app/out/TestLab-Setup.exe
