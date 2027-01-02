@@ -6,8 +6,6 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 45
-    env:
-      PLAYWRIGHT_BROWSERS_PATH: "0"   # keep the browser inside the Python package, so it gets packed
     steps:
       - uses: actions/checkout@v5
 
@@ -19,11 +17,10 @@ jobs:
         shell: pwsh
         run: Expand-Archive test-lab-win.zip -DestinationPath app -Force
 
-      - name: Install libraries and the built-in browser
+      - name: Install libraries (the app uses the installed Chrome)
         working-directory: app
         run: |
           pip install -r requirements.txt
-          python -m playwright install --no-shell chromium
 
       - name: Build the app
         working-directory: app
@@ -42,7 +39,6 @@ jobs:
         shell: pwsh
         run: |
           $env:LAB_SELFTEST = "1"
-          Remove-Item Env:PLAYWRIGHT_BROWSERS_PATH
           $p = Start-Process .\dist\TestLab\TestLab.exe -PassThru
           if (-not $p.WaitForExit(120000)) { $p.Kill(); throw "Self test timed out" }
           if ($p.ExitCode -ne 0) { Get-Content "$env:APPDATA\TestLab\error.log"; throw "Self test failed" }
